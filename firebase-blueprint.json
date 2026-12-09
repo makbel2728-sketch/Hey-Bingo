@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public display profile for a Shega Bingo user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_:\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "inviteCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "playerId", "name", "createdAt", "updatedAt"]
+    },
+    "UserPrivateWallet": {
+      "title": "UserPrivateWallet",
+      "description": "Strictly isolated PII, verified phone number, and wallet balances for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_:\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(\\+?251|0)?[79]\\d{8}$|^\\+[1-9]\\d{6,14}$|^$"
+        },
+        "phoneVerified": {
+          "type": "boolean"
+        },
+        "phoneSharedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "playWallet": {
+          "type": "number"
+        },
+        "mainWallet": {
+          "type": "number"
+        },
+        "friendsJoined": {
+          "type": "integer"
+        },
+        "earnedFromRefs": {
+          "type": "number"
+        },
+        "botStarted": {
+          "type": "boolean"
+        },
+        "registeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerId",
+        "name",
+        "phoneVerified",
+        "playWallet",
+        "mainWallet",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Deposit, withdrawal, bonus, or game payout transaction record.",
+      "type": "object",
+      "properties": {
+        "txId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userPhone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "type": {
+          "type": "string",
+          "enum": ["deposit", "withdraw", "win", "stake", "bet", "bonus", "transfer_in", "transfer_out"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "success", "failed"]
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "accountNumber": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["txId", "uid", "type", "amount", "status", "timestamp", "createdAt", "updatedAt"]
+    },
+    "RegisteredPlayerRecord": {
+      "title": "RegisteredPlayerRecord",
+      "description": "Admin-managed permanent player registry holding name, verified phone, and wallet balances across Telegram Bot and Mini App.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_:\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(\\+?251|0)?[79]\\d{8}$|^\\+[1-9]\\d{6,14}$|^$"
+        },
+        "phoneVerified": {
+          "type": "boolean"
+        },
+        "phoneSharedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "playWallet": {
+          "type": "number"
+        },
+        "mainWallet": {
+          "type": "number"
+        },
+        "friendsJoined": {
+          "type": "integer"
+        },
+        "earnedFromRefs": {
+          "type": "number"
+        },
+        "botStarted": {
+          "type": "boolean"
+        },
+        "registeredAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "inviteCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "playerId",
+        "name",
+        "phoneVerified",
+        "playWallet",
+        "mainWallet",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRoleDoc": {
+      "title": "AdminRoleDoc",
+      "description": "Server-provisioned admin marker document.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public display info for authenticated users."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateWallet" },
+      "description": "Strictly isolated PII, verified phone number, and wallet document (docId='wallet')."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Player wallet ledger transactions."
+    },
+    "/registered_players/{playerKey}": {
+      "schema": { "$ref": "#/entities/RegisteredPlayerRecord" },
+      "description": "Admin-synced permanent player records (name, phone, wallet)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRoleDoc" },
+      "description": "Admin allowlist lookup collection."
+    }
+  }
+}

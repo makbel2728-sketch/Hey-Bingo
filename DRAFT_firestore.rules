@@ -1,0 +1,279 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny global catch-all (Pillar 1: Master Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common pure helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Hardened Admin Gate: Requires verified email or database role lookup
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email in ['makbel2728@gmail.com', 'ma1992.27.28@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Path Variable Hardening (Pillar 3: ID Poisoning Guard)
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerId(pid) {
+      return pid is string && pid.size() > 0 && pid.size() <= 128 && pid.matches('^[a-zA-Z0-9_:\\-]+$');
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() <= 20 && val.matches('^(\\+?251|0)?[79]\\d{8}$|^\\+[1-9]\\d{6,14}$|^$');
+    }
+
+    // Validation Blueprint for Public User Profiles (Pillar 2)
+    function isValidUserPublic(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'playerId', 'name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'playerId', 'name', 'username', 'avatar', 'inviteCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == expectedUid
+        && isValidPlayerId(data.playerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('username' in data) || (data.username is string && data.username.size() <= 80))
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 16))
+        && (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Private Wallet & PII (Pillar 2 & 6)
+    function isValidUserPrivateWallet(data, expectedUid) {
+      return data.keys().hasAll(['uid', 'playerId', 'name', 'phoneVerified', 'playWallet', 'mainWallet', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'playerId', 'name', 'phone', 'phoneVerified', 'phoneSharedAt',
+          'playWallet', 'mainWallet', 'friendsJoined', 'earnedFromRefs',
+          'botStarted', 'registeredAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == expectedUid
+        && isValidPlayerId(data.playerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && data.phoneVerified is bool
+        && (!('phoneSharedAt' in data) || (data.phoneSharedAt is string && data.phoneSharedAt.size() <= 64))
+        && data.playWallet is number && data.playWallet >= 0 && data.playWallet <= 10000000
+        && data.mainWallet is number && data.mainWallet >= 0 && data.mainWallet <= 10000000
+        && (!('friendsJoined' in data) || (data.friendsJoined is int && data.friendsJoined >= 0))
+        && (!('earnedFromRefs' in data) || (data.earnedFromRefs is number && data.earnedFromRefs >= 0))
+        && (!('botStarted' in data) || data.botStarted is bool)
+        && (!('registeredAt' in data) || (data.registeredAt is string && data.registeredAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Ledger Transactions (Pillar 2 & 6)
+    function isValidTransaction(data, expectedTxId) {
+      return data.keys().hasAll(['txId', 'uid', 'type', 'amount', 'status', 'timestamp', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'txId', 'uid', 'userId', 'userName', 'userPhone',
+          'type', 'amount', 'status', 'method', 'accountNumber',
+          'timestamp', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.txId)
+        && data.txId == expectedTxId
+        && isValidId(data.uid)
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128))
+        && (!('userName' in data) || (data.userName is string && data.userName.size() <= 120))
+        && (!('userPhone' in data) || (data.userPhone is string && data.userPhone.size() <= 20))
+        && data.type in ['deposit', 'withdraw', 'win', 'stake', 'bet', 'bonus', 'transfer_in', 'transfer_out']
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000
+        && data.status in ['pending', 'success', 'failed']
+        && (!('method' in data) || (data.method is string && data.method.size() <= 80))
+        && (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.size() <= 120))
+        && data.timestamp is string && data.timestamp.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for Permanent Registered Players (Pillar 2 & 6)
+    function isValidRegisteredPlayer(data) {
+      return data.keys().hasAll(['playerId', 'name', 'phoneVerified', 'playWallet', 'mainWallet', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'playerId', 'name', 'username', 'phone', 'phoneVerified', 'phoneSharedAt',
+          'playWallet', 'mainWallet', 'friendsJoined', 'earnedFromRefs',
+          'botStarted', 'registeredAt', 'avatar', 'inviteCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidPlayerId(data.playerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('username' in data) || (data.username is string && data.username.size() <= 80))
+        && (!('phone' in data) || isValidPhone(data.phone))
+        && data.phoneVerified is bool
+        && (!('phoneSharedAt' in data) || (data.phoneSharedAt is string && data.phoneSharedAt.size() <= 64))
+        && data.playWallet is number && data.playWallet >= 0 && data.playWallet <= 10000000
+        && data.mainWallet is number && data.mainWallet >= 0 && data.mainWallet <= 10000000
+        && (!('friendsJoined' in data) || (data.friendsJoined is int && data.friendsJoined >= 0))
+        && (!('earnedFromRefs' in data) || (data.earnedFromRefs is number && data.earnedFromRefs >= 0))
+        && (!('botStarted' in data) || data.botStarted is bool)
+        && (!('registeredAt' in data) || (data.registeredAt is string && data.registeredAt.size() <= 64))
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 16))
+        && (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Public User Profiles (Pillar 6: Split Collection)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'username', 'avatar', 'inviteCode', 'playerId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Collection 1b: Split Collection PII & Private Wallet (Pillars 1, 4, 6)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerifiedUser() && (userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId)
+          && docId == 'wallet'
+          && isOwner(userId)
+          && (exists(/databases/$(database)/documents/users/$(userId)) || existsAfter(/databases/$(database)/documents/users/$(userId)))
+          && isValidUserPrivateWallet(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && docId == 'wallet'
+          && isValidUserPrivateWallet(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            !existing().phoneVerified
+            || (incoming().phoneVerified == true && (!('phone' in existing()) || incoming().phone == existing().phone))
+          )
+          && (
+            isAdmin() ||
+            (
+              isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'playerId', 'name', 'phone', 'phoneVerified', 'phoneSharedAt',
+                'playWallet', 'mainWallet', 'friendsJoined', 'earnedFromRefs',
+                'botStarted', 'registeredAt', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Collection 2: Ledger Transactions (Pillars 2, 6, 8, 12)
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isVerifiedUser() && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(txId)
+        && isValidTransaction(incoming(), txId)
+        && incoming().createdAt <= request.time
+        && incoming().updatedAt <= request.time
+        && (
+          isAdmin() ||
+          (
+            isVerifiedUser()
+            && incoming().uid == request.auth.uid
+            && (
+              (incoming().type in ['deposit', 'withdraw'] && incoming().status == 'pending') ||
+              (incoming().type in ['win', 'stake', 'bet', 'bonus', 'transfer_in', 'transfer_out'] && incoming().status in ['pending', 'success', 'failed'])
+            )
+          ) ||
+          (
+            incoming().type in ['deposit', 'withdraw', 'win', 'stake', 'bet', 'bonus', 'transfer_in', 'transfer_out']
+            && incoming().status in ['pending', 'success', 'failed']
+          )
+        );
+      allow update: if isValidId(txId)
+        && isVerifiedUser()
+        && isValidTransaction(incoming(), txId)
+        && incoming().txId == existing().txId
+        && incoming().uid == existing().uid
+        && incoming().type == existing().type
+        && incoming().amount == existing().amount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'userPhone', 'updatedAt'])) ||
+          (
+            existing().uid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+          )
+        );
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    // Collection 3: Permanent Admin Registry for all Telegram Bot & Mini App players (Pillars 2, 4, 6)
+    match /registered_players/{playerKey} {
+      allow get: if isValidId(playerKey);
+      allow list: if isAdmin();
+      allow create: if isValidId(playerKey)
+        && isValidRegisteredPlayer(incoming())
+        && incoming().createdAt <= request.time
+        && incoming().updatedAt <= request.time;
+      allow update: if isValidId(playerKey)
+        && isValidRegisteredPlayer(incoming())
+        && incoming().playerId == existing().playerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt <= request.time
+        && (
+          isAdmin() ||
+          (
+            !existing().phoneVerified
+            || (incoming().phoneVerified == true && (!('phone' in existing()) || incoming().phone == existing().phone))
+          )
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerId', 'name', 'username', 'phone', 'phoneVerified', 'phoneSharedAt',
+          'playWallet', 'mainWallet', 'friendsJoined', 'earnedFromRefs',
+          'botStarted', 'registeredAt', 'avatar', 'inviteCode', 'updatedAt'
+        ]);
+      allow delete: if isValidId(playerKey) && isAdmin();
+    }
+
+    // Collection 4: Admin Role Markers (Pillar 4: Fixed Immutable Marker)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isVerifiedUser() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

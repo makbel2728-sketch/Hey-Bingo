@@ -1,0 +1,6 @@
+{
+  "name": "Hey Bingo - Ethiopian Telegram Mini App",
+  "description": "An immersive Telegram Mini App for Hey Bingo with live 75-number bingo rooms, Birr staking, wallet, referral bonus, ranks, and Telegram Bot integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
